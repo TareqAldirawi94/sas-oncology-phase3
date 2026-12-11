@@ -56,6 +56,38 @@ Monte Carlo standard errors are about 0.010 for power and 0.004 for the type I e
 
 ![Reported hazard ratio in 1,000 simulated trials](results/fig4_reported_hr.png)
 
+## Delayed treatment effect (program 07)
+
+Immunotherapies often show no benefit for the first few months, which breaks the proportional hazards assumption behind the design. Program 07 simulates 1,000 trials in each of four scenarios (one analysis at 336 deaths, no interim) and compares four one-sided tests at alpha 0.025:
+
+* **Log-rank.**
+* **Fleming-Harrington FH(0,1):** a weighted log-rank that gives more weight to late deaths.
+* **Max-combo:** the larger of the two standardized statistics, with its p-value from the bivariate normal distribution (the two statistics have correlation 0.86).
+* **RMST difference** up to 24 months, from the Kaplan-Meier curves.
+
+The test statistics are computed in a DATA step from the risk sets. On a check trial they match PROC LIFETEST to four decimals (log-rank chi-square 10.0578, FH(0,1) 14.2354).
+
+![True overall survival under each scenario](results/fig5_true_os_curves.png)
+
+Proportion of trials rejecting H0 (best test in each scenario in bold):
+
+| Scenario | Log-rank | FH(0,1) | Max-combo | RMST | Mean Cox HR |
+|---|---|---|---|---|---|
+| PH, HR 0.70 | **0.901** | 0.776 | 0.873 | 0.833 | 0.705 |
+| 3-month delay, then HR 0.70 | 0.712 | 0.747 | **0.764** | 0.562 | 0.762 |
+| 6-month delay, then HR 0.70 | 0.497 | **0.669** | 0.640 | 0.302 | 0.814 |
+| Null, HR 1.00 | 0.024 | 0.026 | 0.023 | 0.027 | 1.005 |
+
+Monte Carlo standard errors are 0.009 to 0.016 for power and 0.005 for the type I error.
+
+* All four tests keep the type I error near 0.025.
+* The design is fragile: a 6-month delay cuts the log-rank power from 90% to 50%.
+* FH(0,1) does best under a long delay but loses 12 points when hazards are proportional. Max-combo gives up 3 points under proportional hazards and gains 5 and 14 points under the 3- and 6-month delays. It is a reasonable prespecified choice when a delay is plausible.
+* The Cox HR is hard to interpret: the HR is 0.70 after the delay in both delay scenarios, but the average estimate drifts to 0.76 and 0.81.
+* The RMST difference has a direct meaning (months of life gained up to 24 months) and is estimated without bias (within 0.02 months of the true values 2.38, 1.67 and 1.13). It has the least power here, because the first months add nothing to the difference and the benefit after 24 months is not counted.
+
+![Power of each test under a delayed effect](results/fig6_power_by_test.png)
+
 ## Programs
 
 | File | What it does |
@@ -67,13 +99,14 @@ Monte Carlo standard errors are about 0.010 for power and 0.004 for the type I e
 | `sas/04_checks.sas` | Proportional hazards checks and restricted mean survival time (PROC LIFETEST, PHREG, RMSTREG). |
 | `sas/05_operating_characteristics.sas` | Simulates 1,000 trials under HR 0.70 and HR 1.00 to estimate power, type I error, early stopping and estimation bias. |
 | `sas/06_export_results.sas` | Saves the figures (PNG) and summary tables (CSV) in `results/`. |
+| `sas/07_delayed_effect.sas` | Delayed treatment effect: power of the log-rank, Fleming-Harrington, max-combo and RMST tests over 1,000 trials per scenario, with the DATA step statistics checked against PROC LIFETEST. Saves figures 5 and 6. |
 
-The `results/` folder holds the four figures shown above. Program 06 also writes the design boundaries, operating characteristics and interim hazard ratios as CSV files in the SAS project folder.
+The `results/` folder holds the six figures shown above. Program 06 also writes the design boundaries, operating characteristics and interim hazard ratios as CSV files in the SAS project folder.
 
 ## How to run
 
 1. In SAS Studio (SAS OnDemand for Academics), create the folder `sas-oncology-phase3` in Files (Home) and upload the `sas` programs.
-2. Run `00_setup.sas`, then the other programs in order. Program 05 takes a few minutes.
+2. Run `00_setup.sas`, then the other programs in order. Programs 05 and 07 take a few minutes each; 07 needs only 00.
 3. Data sets are written to `sas-oncology-phase3/data` and figures and tables to `sas-oncology-phase3/results`; both folders are created automatically.
 
 ## Limitations
@@ -81,4 +114,14 @@ The `results/` folder holds the four figures shown above. Program 06 also writes
 * Survival and progression times are exponential, and progression is observed continuously rather than at scheduled scans.
 * No stratification factors, and no futility boundary.
 * The operating-characteristics simulation uses the design boundaries without information adjustment.
+* The delayed-effect study (07) uses a single analysis at 336 deaths, without the interim look.
 * Survival data are simulated; results illustrate the methods, not a real treatment.
+
+## Roadmap
+
+* Deaths needed to recover 90% power under a delayed effect, and how the interim analysis behaves when the benefit starts late.
+* Lan-DeMets alpha spending with a non-binding futility boundary.
+* PFS and OS multiplicity: hierarchical testing, with the familywise error checked by simulation.
+* Subgroup analyses with a forest plot.
+* Independent check of the key results in R.
+* Submission-style tables with PROC REPORT.
